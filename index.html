@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anki風 単語カード</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#1f2933;--sub:#6b7785;--line:#d9dee5;--accent:#2f6fdb;--new:#2f6fdb;--lrn:#d6453d;--due:#2e9d5b;--r2:#8a6d1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16191d;--panel:#22262c;--ink:#e6e9ed;--sub:#9aa5b1;--line:#363c44;--accent:#6b9cf0;--new:#6b9cf0;--lrn:#ef7b74;--due:#5fc58a;--r2:#d9b95a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16191d;--panel:#22262c;--ink:#e6e9ed;--sub:#9aa5b1;--line:#363c44;--accent:#6b9cf0;--new:#6b9cf0;--lrn:#ef7b74;--due:#5fc58a;--r2:#d9b95a}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:680px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 12px}
+nav{display:flex;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th{font-weight:600;color:var(--sub);font-size:13px}
+th:first-child,td:first-child{text-align:left}
+td.name button{background:none;border:0;padding:0;font-weight:600;color:var(--accent);text-align:left}
+.gear{background:none;border:0;color:var(--sub);padding:0 4px}
+.n{color:var(--new)}.l{color:var(--lrn)}.d{color:var(--due)}
+.cur{text-decoration:underline;text-underline-offset:4px}
+.row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+input,textarea,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+.counts{display:flex;justify-content:center;gap:18px;font-variant-numeric:tabular-nums;font-weight:600;margin-bottom:12px}
+.card{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:24px;padding:24px;white-space:pre-wrap;word-break:break-word}
+.card .ans{border-top:1px solid var(--line);margin-top:20px;padding-top:20px;width:100%}
+.bar{display:flex;gap:8px}
+.bar button{flex:1;padding:10px 4px;border-radius:8px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;align-items:center;line-height:1.3}
+.bar small{color:var(--sub);font-size:12px}
+.bar .show{padding:14px}
+.r1{color:var(--lrn)}.r2{color:var(--r2)}.r3{color:var(--due)}.r4{color:var(--new)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:6px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.list .t{flex:1;min-width:0}
+.list .t b,.list .t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .t span{color:var(--sub);font-size:13px}
+.sm{background:none;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--sub)}
+.empty{text-align:center;color:var(--sub);padding:28px 8px}
+.msg{color:var(--due);font-size:14px;min-height:22px;margin-top:8px}
+.warn{color:var(--lrn)}
+.hint{color:var(--sub);font-size:12px;text-align:center;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Anki風 単語カード</h1><nav id="nav"></nav></header>
+  <main id="app"></main>
+</div>
+<script>
+(function(){
+var KEY='anki-clone-v2',DAY=864e5,ROLL=4,LA=20*60000;
+var DEF={la:20,rndNew:0,newPerDay:20,revPerDay:200,steps:'1m 10m',grad:1,easy:4,relearn:'10m',minIvl:1,leech:8,ease:250,easyBonus:130,mod:100,hard:120,newIvl:0,maxIvl:36500,retention:90};
+var OPTS0=[['newPerDay','新規カード/日'],['revPerDay','復習の上限/日'],['steps','学習ステップ（例: 1m 10m）','t'],['grad','卒業間隔（日）'],['easy','簡単間隔（日）'],['relearn','再学習ステップ（空欄可）','t'],['minIvl','最小間隔（日）'],['leech','リーチのしきい値（回）'],['ease','開始ease（%）'],['easyBonus','簡単ボーナス（%）'],['mod','間隔修正（%）'],['hard','難しい間隔（%）'],['newIvl','新間隔（%）'],['maxIvl','最大間隔（日）'],['la','学習先取り（分）'],['rndNew','新規を順不同にする（1=はい）'],['retention','希望保持率（%）']],OPTS=[];
+var S=load(),view='decks',cur=null,curC=null,cnt={n:0,l:0,r:0},shown=false,acc=0,undoS=[],msg='',note='';
+
+var q='',ec=null;
+function uid(){return Math.random().toString(36).slice(2,9)}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function dayNum(t){t=t||Date.now();return Math.floor((t-new Date(t).getTimezoneOffset()*6e4-ROLL*36e5)/DAY)}
+function dayStart(n){var g=n*DAY+ROLL*36e5;return g+new Date(g).getTimezoneOffset()*6e4}
+function mkCard(f,b,pos){return {id:uid(),f:f,b:b,tg:'',t:0,s:0,ivl:0,ease:2.5,due:0,intra:false,reps:0,lapses:0,susp:false,pos:pos}}
+function mkDeck(name,cards){var d={id:uid(),name:name,o:Object.assign({},DEF),cards:[],log:[],st:null,next:0};(cards||[]).forEach(function(p){d.cards.push(mkCard(p[0],p[1],d.next++))});return d}
+function load(){
+  try{
+    var r=localStorage.getItem(KEY),s;
+    if(r){s=JSON.parse(r)}
+    else{var o=localStorage.getItem('anki-clone-v1');if(o)s=migrate(JSON.parse(o))}
+    if(s){s.decks.forEach(function(d){d.o=Object.assign({},DEF,d.o);d.log=d.log||[];d.next=d.next||d.cards.length});return s}
+  }catch(e){}
+  return {decks:[mkDeck('英単語（サンプル）',[['abandon','捨てる、見捨てる'],['ambiguous','あいまいな'],['diligent','勤勉な'],['reluctant','気が進まない'],['inevitable','避けられない'],['thrive','繁栄する、よく育つ']])]};
+}
+function migrate(o){
+  return {decks:o.decks.map(function(od){
+    var d=mkDeck(od.name,[]);
+    od.cards.forEach(function(oc){
+      var c=mkCard(oc.f,oc.b,d.next++);
+      if(oc.reps>0){c.reps=oc.reps;c.lapses=oc.lapses||0;c.ease=oc.ease||2.5;
+        if(oc.ivl>0){c.t=2;c.ivl=oc.ivl;c.due=dayNum(oc.due)}else{c.t=1;c.s=0;c.intra=true;c.due=oc.due}}
+      d.cards.push(c);
+    });
+    return d;
+  })};
+}
+function save(){S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(window.__push)window.__push()}
+function deck(id){return S.decks.filter(function(d){return d.id===id})[0]}
+function stat(d,day){if(!d.st||d.st.day!==day)d.st={day:day,nd:0,rd:0};return d.st}
+function parseSteps(s){
+  return String(s).split(/\s+/).map(function(t){var m=/^(\d+(?:\.\d+)?)([mhd]?)$/.exec(t);return m?parseFloat(m[1])*({h:60,d:1440}[m[2]]||1):0}).filter(function(x){return x>0});
+}
+
+/* --- fuzz (Anki rslib の範囲: 2.5-7日 ±15%, 7-20日 ±10%, 20日以上 ±5%) --- */
+function rnd(s){var h=1779033703^s.length,i;for(i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296}
+function fuzz(x,mn,mx,seed){
+  x=Math.min(Math.max(x,mn),mx);
+  if(x<2.5)return Math.min(mx,Math.max(mn,Math.round(x)));
+  var dl=1;[[2.5,7,.15],[7,20,.1],[20,1e9,.05]].forEach(function(r){dl+=r[2]*Math.max(Math.min(x,r[1])-r[0],0)});
+  var lo=Math.max(mn,Math.round(x-dl)),hi=Math.min(mx,Math.round(x+dl));
+  if(hi<lo)hi=lo;
+  return lo+Math.floor(rnd(seed)*(hi-lo+1));
+}
+
+/* --- スケジューラ：状態 t 0=新規 1=学習 2=復習 3=再学習 --- */
+function calcSM(c,r,d,now){
+  var o=d.o,n=clone(c),day=dayNum(now),mx=o.maxIvl,mod=o.mod/100,seed=c.id+':'+c.reps,show;
+  n.reps=c.reps+1;
+  function place(secs){
+    var nd=dayStart(day+1),at=now+secs*1000;
+    if(at>=nd){var days=1+Math.floor((at-nd)/DAY);n.due=day+days;n.intra=false;show={days:days}}
+    else{n.due=at;n.intra=true;show={secs:secs}}
+  }
+  if(c.t!==2){
+    var rl=c.t===3,steps=parseSteps(rl?o.relearn:o.steps),s=c.t===0?0:c.s,idx=null,delay=null;
+    if(steps.length){
+      if(r===1){idx=0;delay=steps[0]}
+      else if(r===2){idx=s;delay=s===0?(steps.length>1?(steps[0]+steps[1])/2:Math.min(steps[0]*1.5,steps[0]+1440)):steps[s]}
+      else if(r===3&&s+1<steps.length){idx=s+1;delay=steps[idx]}
+    }
+    if(delay!==null){n.t=rl?3:1;n.s=idx;place(delay*60)}
+    else{
+      n.t=2;n.s=0;n.intra=false;
+      if(rl)n.ivl=Math.min(mx,r===4?c.ivl+1:c.ivl);
+      else{n.ivl=fuzz(r===4?o.easy:o.grad,1,mx,seed+'n');n.ease=o.ease/100}
+      n.due=day+n.ivl;show={days:n.ivl};
+    }
+  }else{
+    var ivl=c.ivl,late=Math.max(0,day-c.due),hf=o.hard/100;
+    if(r===1){
+      n.lapses=c.lapses+1;n.ease=Math.max(1.3,c.ease-.2);
+      n.ivl=Math.min(mx,Math.max(o.minIvl,Math.floor(ivl*o.newIvl/100)));
+      n.leech=n.lapses>=o.leech&&(n.lapses-o.leech)%Math.max(1,Math.ceil(o.leech/2))===0;
+      var rs=parseSteps(o.relearn);
+      if(rs.length){n.t=3;n.s=0;place(rs[0]*60)}
+      else{n.due=day+n.ivl;n.intra=false;show={days:n.ivl}}
+    }else{
+      var hmin=hf>1?ivl+1:ivl;
+      var H=fuzz(Math.min(mx,ivl*hf*mod),Math.min(hmin,mx),mx,seed+'h');
+      var G=fuzz(Math.min(mx,Math.max((ivl+late/2)*c.ease*mod,H+1)),Math.min(H+1,mx),mx,seed+'g');
+      var E=fuzz(Math.min(mx,Math.max((ivl+late)*c.ease*o.easyBonus/100*mod,G+1)),Math.min(G+1,mx),mx,seed+'e');
+      n.ivl=r===2?H:r===3?G:E;
+      n.ease=r===2?Math.max(1.3,c.ease-.15):r===4?c.ease+.15:c.ease;
+      n.due=day+n.ivl;n.intra=false;show={days:n.ivl};
+    }
+  }
+  return {c:n,show:show};
+}
+/* --- FSRS-6（公式wikiの式・初期パラメータ） --- */
+var DW=[0.212,1.2931,2.3065,8.2956,6.4133,0.8334,3.0194,0.001,1.8722,0.1666,0.796,1.4835,0.0614,0.2629,1.6483,0.6014,1.8729,0.5425,0.0912,0.0658,0.1542];
+function W(){return S.w&&S.w.length===21?S.w:DW}
+function cl(x,a,b){return Math.min(b,Math.max(a,x))}
+function fct(w){return Math.pow(0.9,-1/w[20])-1}
+function retr(t,s,w){return Math.pow(1+fct(w)*t/s,-w[20])}
+function fivl(s,r,w){return s/fct(w)*(Math.pow(r,-1/w[20])-1)}
+function d0(g,w){return cl(w[4]-Math.exp(w[5]*(g-1))+1,1,10)}
+function nextMem(c,r,day,w){
+  if(c.t===0)return {s:Math.max(.001,w[r-1]),d:d0(r,w)};
+  var ms,md;
+  if(c.S){ms=c.S;md=c.D}else{ms=Math.max(c.ivl,1);md=cl(10-(c.ease-1.3)/1.2*5,1,10)}
+  var nd=cl(w[7]*d0(4,w)+(1-w[7])*(md-w[6]*(r-3)*(10-md)/9),1,10),ns;
+  if(c.t!==2){ns=ms*Math.exp(w[17]*(r-3+w[18]))*Math.pow(ms,-w[19]);if(r>=3)ns=Math.max(ns,ms)}
+  else{
+    var ld=c.ld!==undefined?c.ld:c.due-c.ivl,R=retr(Math.max(0,day-ld),ms,w);
+    if(r===1)ns=Math.min(ms,w[11]*Math.pow(md,-w[12])*(Math.pow(ms+1,w[13])-1)*Math.exp(w[14]*(1-R)));
+    else ns=ms*(1+Math.exp(w[8])*(11-md)*Math.pow(ms,-w[9])*(Math.exp(w[10]*(1-R))-1)*(r===2?w[15]:1)*(r===4?w[16]:1));
+  }
+  return {s:Math.max(.001,ns),d:nd};
+}
+function calc(c,r,d,now){
+  var res=calcSM(c,r,d,now);
+  if(!S.fsrs)return res;
+  var n=res.c,o=d.o,w=W(),day=dayNum(now),mx=o.maxIvl,m=nextMem(c,r,day,w),rt=o.retention/100,seed=c.id+':'+c.reps;
+  n.S=m.s;n.D=m.d;n.ld=day;
+  if(n.t===2){
+    var iv=function(x){return Math.min(mx,Math.max(1,fivl(nextMem(c,x,day,w).s,rt,w)))};
+    var H=fuzz(iv(2),1,mx,seed+'h'),G=fuzz(Math.max(iv(3),H+1),Math.min(H+1,mx),mx,seed+'g'),E=fuzz(Math.max(iv(4),G+1),Math.min(G+1,mx),mx,seed+'e');
+    var v=r===1?Math.max(o.minIvl,Math.round(iv(1))):r===2?H:r===3?G:E;
+    if(c.t===3)v=Math.max(v,o.minIvl);
+    n.ivl=v;n.due=day+v;n.intra=false;res.show={days:v};
+  }
+  return res;
+}
+function vis(p){
+  var sm=['grad','easy','ease','easyBonus','mod','hard','newIvl'];
+  return p[0]==='retention'?!!S.fsrs:!(S.fsrs&&sm.indexOf(p[0])>=0);
+}
+/* --- FSRSオプティマイザ（復習履歴 c.h=[[日番号,評価],...] から学習） --- */
+var BND=[[.001,100],[.001,100],[.001,100],[.001,100],[1,10],[.001,4],[.001,4],[.001,.75],[0,4.5],[0,.8],[.001,3.5],[.001,5],[.001,.25],[.001,.9],[0,4],[0,1],[1,6],[0,2],[0,2],[0,.8],[.1,.8]];
+var optMsg='',optBusy=false;
+function histCards(){var o=[];S.decks.forEach(function(d){d.cards.forEach(function(c){if(c.h&&c.h.length>1)o.push(c.h)})});return o}
+function scoredN(hs){var n=0;hs.forEach(function(h){for(var j=1;j<h.length;j++)if(h[j][0]-h[j-1][0]>=1)n++});return n}
+function histInfo(){var hs=histCards(),n=0;hs.forEach(function(h){n+=h.length});return '履歴のあるカード '+hs.length+'枚・復習 '+n+'回・採点対象 '+scoredN(hs)+'回（30回以上で最適化できます）'}
+function lossOf(hs,w){
+  var sum=0,cnt=0,i,j;
+  for(i=0;i<hs.length;i++){
+    var h=hs[i],g=h[0][1],s=Math.max(.001,w[g-1]),d=d0(g,w),last=h[0][0];
+    for(j=1;j<h.length;j++){
+      var dt=h[j][0]-last,r=h[j][1],nd=cl(w[7]*d0(4,w)+(1-w[7])*(d-w[6]*(r-3)*(10-d)/9),1,10);
+      if(dt>=1){
+        var R=cl(retr(dt,s,w),1e-6,1-1e-6);
+        sum-=r>1?Math.log(R):Math.log(1-R);cnt++;
+        if(r===1)s=Math.min(s,w[11]*Math.pow(d,-w[12])*(Math.pow(s+1,w[13])-1)*Math.exp(w[14]*(1-R)));
+        else s=s*(1+Math.exp(w[8])*(11-d)*Math.pow(s,-w[9])*(Math.exp(w[10]*(1-R))-1)*(r===2?w[15]:1)*(r===4?w[16]:1));
+      }else{var ns=s*Math.exp(w[17]*(r-3+w[18]))*Math.pow(s,-w[19]);s=r>=3?Math.max(ns,s):ns}
+      s=cl(s,.001,36500);d=nd;last=h[j][0];
+    }
+  }
+  return cnt?sum/cnt:0;
+}
+function pretrain(hs,w){
+  var out=w.slice(),grp=[[],[],[],[]],g;
+  hs.forEach(function(h){for(var j=1;j<h.length;j++)if(h[j][0]>h[0][0]){grp[h[0][1]-1].push([h[j][0]-h[0][0],h[j][1]>1?1:0]);break}});
+  for(g=0;g<4;g++){
+    var G=grp[g];if(G.length<3)continue;
+    var x0=Math.log(DW[g]),a=Math.log(.001),b=Math.log(100),gr=.618034,k;
+    var f=function(x){var s=Math.exp(x),L=0;G.forEach(function(p){var R=cl(retr(p[0],s,w),1e-6,1-1e-6);L-=p[1]?Math.log(R):Math.log(1-R)});return L+.5*(x-x0)*(x-x0)};
+    for(k=0;k<60;k++){var c1=b-gr*(b-a),c2=a+gr*(b-a);if(f(c1)<f(c2))b=c2;else a=c1}
+    out[g]=cl(Math.exp((a+b)/2),.001,100);
+  }
+  for(g=1;g<4;g++)out[g]=Math.max(out[g],out[g-1]);
+  return out;
+}
+function runOpt(){
+  if(optBusy)return;
+  var hs=histCards(),N=scoredN(hs);
+  if(N<30){optMsg='採点対象の復習が'+N+'回しかありません。30回以上たまってから実行してください。';render();return}
+  optBusy=true;
+  var w0=W().slice(),L0=lossOf(hs,w0),w=pretrain(hs,w0),m=[],v=[],steps=250,it=0,cur2=0,order=hs.slice(),i;
+  for(i=0;i<21;i++){m.push(0);v.push(0)}
+  function obj(b,x){var r=0;for(var q=0;q<21;q++){var z=(x[q]-DW[q])/(1+Math.abs(DW[q]));r+=z*z}return lossOf(b,x)+2/(N+100)*r}
+  function batch(){
+    var b=[],n=0;
+    while(n<2500&&b.length<order.length){
+      if(cur2>=order.length){cur2=0;order.sort(function(){return Math.random()-.5})}
+      b.push(order[cur2]);n+=order[cur2].length;cur2++;
+    }
+    return b;
+  }
+  function step(){
+    var t0=Date.now();
+    while(it<steps&&Date.now()-t0<60){
+      var b=batch(),lr=0.04*(0.1+0.9*(1+Math.cos(Math.PI*it/steps))/2),g=[],q;
+      for(q=0;q<21;q++){
+        var e=1e-4*Math.max(1,Math.abs(w[q])),x=w.slice();
+        x[q]=w[q]+e;var pa=obj(b,x);x[q]=w[q]-e;var pb=obj(b,x);
+        g[q]=(pa-pb)/(2*e);if(!isFinite(g[q]))g[q]=0;
+      }
+      for(q=0;q<21;q++){
+        m[q]=.9*m[q]+.1*g[q];v[q]=.999*v[q]+.001*g[q]*g[q];
+        var mh=m[q]/(1-Math.pow(.9,it+1)),vh=v[q]/(1-Math.pow(.999,it+1));
+        w[q]=cl(w[q]-lr*mh/(Math.sqrt(vh)+1e-8),BND[q][0],BND[q][1]);
+      }
+      it++;
+    }
+    var el=document.getElementById('opmsg');if(el)el.textContent='最適化中… '+Math.round(it/steps*100)+'%';
+    if(it<steps)setTimeout(step,0);else finish();
+  }
+  function finish(){
+    for(var q=1;q<4;q++)w[q]=Math.max(w[q],w[q-1]);
+    var L1=lossOf(hs,w);optBusy=false;
+    if(isFinite(L1)&&L1<L0-1e-4){
+      S.w=w.map(function(x){return Math.round(x*1e4)/1e4});save();
+      optMsg='最適化しました（対象'+N+'回）。対数損失 '+L0.toFixed(4)+' → '+L1.toFixed(4)+'。パラメータを更新しました。';
+    }else optMsg='最適化を試しましたが改善しなかったため、現在のパラメータをそのまま使います（対数損失 '+L0.toFixed(4)+'）。';
+    render();
+  }
+  optMsg='最適化中… 0%';render();
+  setTimeout(step,0);
+}
+function fmt(s){
+  if(s.secs!==undefined){var m=s.secs/60;if(s.secs<60)return '<1m';if(m<60)return Math.round(m)+'m';return (Math.round(m/6)/10)+'h'}
+  var d=s.days;if(d<30)return d+'d';if(d<365)return (Math.round(d/3)/10)+'mo';return (Math.round(d/36.5)/10)+'y';
+}
+
+/* --- キュー：学習(当日) → 復習・日またぎ学習 → 新規（復習とミックス） --- */
+function gather(d,now){
+  var day=dayNum(now),o=d.o,st=stat(d,day),nd=dayStart(day+1),all=d.cards.filter(function(c){return !c.susp&&c.bury!==day});
+  var intra=all.filter(function(c){return (c.t===1||c.t===3)&&c.intra&&c.due<nd}).sort(function(a,b){return a.due-b.due});
+  var revAvail=Math.max(0,o.revPerDay-st.rd);
+  var revs=all.filter(function(c){return (c.t===2||((c.t===1||c.t===3)&&!c.intra))&&c.due<=day})
+    .sort(function(a,b){return a.due-b.due||rnd(a.id+day)-rnd(b.id+day)}).slice(0,revAvail);
+  var news=all.filter(function(c){return c.t===0}).sort(function(a,b){return o.rndNew?rnd(a.id+day)-rnd(b.id+day):a.pos-b.pos})
+    .slice(0,Math.max(0,Math.min(o.newPerDay-st.nd,o.revPerDay-st.rd)));
+  return {intra:intra,revs:revs,news:news};
+}
+function nextCard(force){
+  var d=deck(cur),now=Date.now(),g=gather(d,now);
+  cnt={n:g.news.length,l:g.intra.length,r:g.revs.length};
+  if(force){curC=force;return}
+  var ready=g.intra.filter(function(c){return c.due<=now});
+  if(ready.length)curC=ready[0];
+  else if(g.news.length&&g.revs.length){acc+=g.news.length/(g.news.length+g.revs.length);if(acc>=1){acc-=1;curC=g.news[0]}else curC=g.revs[0]}
+  else if(g.revs.length)curC=g.revs[0];
+  else if(g.news.length)curC=g.news[0];
+  else{var la=g.intra.filter(function(c){return c.due<=now+d.o.la*6e4});curC=la[0]||null}
+}
+function startReview(id){cur=id;acc=0;undoS=[];shown=false;note='';view='review';nextCard();render()}
+function answer(r){
+  if(!shown||!curC)return;
+  var d=deck(cur),old=curC,day=dayNum(),st=stat(d,day),res=calc(old,r,d,Date.now());
+  undoS.push({c:clone(old),st:clone(st),cur:cur});
+  if(old.t===0)st.nd++;else if(old.t===2||!old.intra)st.rd++;
+  d.log.push([day,r,old.t,old.ivl]);
+  var lch=res.c.leech;delete res.c.leech;
+  res.c.h=(res.c.h||[]).concat([[day,r]]);
+  Object.assign(old,res.c);
+  if(old.nid)d.cards.forEach(function(x){if(x.nid===old.nid&&x!==old&&(x.t===0||x.t===2)&&x.bury!==day)x.bury=day});
+  note='';
+  if(lch){old.susp=true;note='リーチ（失敗が'+old.lapses+'回）：このカードは保留されました。'}
+  save();shown=false;nextCard();render();
+}
+function undo(){
+  if(!undoS.length||view!=='review')return;
+  var u=undoS.pop(),d=deck(u.cur),c=d&&d.cards.filter(function(x){return x.id===u.c.id})[0];
+  if(!c)return;
+  cur=u.cur;delete c.S;delete c.D;delete c.ld;Object.assign(c,u.c);d.st=u.st;d.log.pop();shown=false;note='';
+  if(c.nid)d.cards.forEach(function(x){if(x.nid===c.nid&&x!==c&&x.bury===dayNum())delete x.bury});
+  save();nextCard(c);render();
+}
+
+/* --- 画面 --- */
+function navR(){
+  var h='';
+  if(view==='review'&&undoS&&undoS.length)h+='<button class="btn" data-a="undo">元に戻す</button>';
+  if(view!=='decks')h+='<button class="btn" data-a="home">デッキ一覧</button>';
+  h+='<button class="btn" data-a="login">'+(window.__user?'同期中 ✓':'ログイン')+'</button>';
+  h+='<button class="btn" data-a="theme" aria-label="表示モードを切り替え">明/暗</button>';
+  document.getElementById('nav').innerHTML=h;
+}
+function render(){
+  navR();
+  var el=document.getElementById('app');
+  el.innerHTML=({decks:vDecks,review:vReview,add:vAdd,browse:vBrowse2,edit:vEdit,opts:vOpts,stats:vStats})[view]();
+}
+function vDecks(){
+  var now=Date.now(),h='<div class="panel scroll"><table><thead><tr><th>デッキ</th><th>新規</th><th>学習中</th><th>復習</th><th></th></tr></thead><tbody>';
+  if(!S.decks.length)h+='<tr><td colspan="5" class="empty">デッキがありません。</td></tr>';
+  S.decks.forEach(function(d){
+    var g=gather(d,now);
+    h+='<tr><td class="name"><button data-a="study" data-id="'+d.id+'">'+esc(d.name)+'</button></td><td class="n">'+g.news.length+'</td><td class="l">'+g.intra.length+'</td><td class="d">'+g.revs.length+'</td><td><button class="gear" data-a="opts" data-id="'+d.id+'" aria-label="オプション">⚙</button></td></tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div class="panel"><h2>デッキを作成</h2><input id="dn" placeholder="デッキ名" maxlength="60"><div class="row"><button class="btn primary" data-a="mkdeck">作成</button></div></div>';
+  h+='<div class="panel"><h2>スケジューラ</h2><div class="row" style="margin-top:0"><button class="btn'+(S.fsrs?' primary':'')+'" data-a="fsrs">FSRS: '+(S.fsrs?'オン':'オフ（SM-2）')+'</button></div><label for="fw">FSRS-6パラメータ（21個、カンマ区切り）</label><textarea id="fw" style="min-height:60px">'+W().join(', ')+'</textarea><div class="row"><button class="btn" data-a="savew">保存</button><button class="btn" data-a="defw">初期値に戻す</button></div><div class="row"><button class="btn primary" data-a="opt">自分の履歴から最適化</button></div><div class="msg" id="opmsg" style="color:var(--sub)">'+esc(optMsg||histInfo())+'</div><div class="hint" style="text-align:left">FSRSをオンにすると、復習カードの間隔は安定度と希望保持率から決まります（デッキのオプションで希望保持率を設定）。学習ステップは引き続き使われます。</div><div class="msg">'+esc(msg)+'</div></div>';
+  return h;
+}
+function cls(k){return curC&&((k==='n'&&curC.t===0)||(k==='l'&&(curC.t===1||curC.t===3)&&curC.intra)||(k==='r'&&(curC.t===2||((curC.t===1||curC.t===3)&&!curC.intra))))?' cur':''}
+function vReview(){
+  var d=deck(cur);if(!d){view='decks';return vDecks()}
+  var h='<h2 style="text-align:center">'+esc(d.name)+'</h2>';
+  h+='<div class="counts"><span class="n'+cls('n')+'">'+cnt.n+'</span><span class="l'+cls('l')+'">'+cnt.l+'</span><span class="d'+cls('r')+'">'+cnt.r+'</span></div>';
+  if(!curC){
+    var nx=d.cards.filter(function(c){return !c.susp&&(c.t===1||c.t===3)&&c.intra}).sort(function(a,b){return a.due-b.due})[0];
+    h+='<div class="panel empty"><div style="font-size:20px;color:var(--ink);margin-bottom:6px">おめでとうございます！今日の分は完了です。</div>'+(nx?'学習中のカードが約'+Math.max(1,Math.ceil((nx.due-Date.now())/6e4))+'分後に出ます。':'')+(note?'<div class="warn">'+esc(note)+'</div>':'')+'</div>';
+  }else{
+    h+='<div class="panel card" style="margin-bottom:14px"><div>'+curC.f+'</div>'+(shown?'<div class="ans">'+curC.b+'</div>':'')+'</div>';
+    if(note)h+='<div class="msg warn" style="text-align:center">'+esc(note)+'</div>';
+    if(!shown)h+='<div class="bar"><button class="show" data-a="show">答えを表示</button></div>';
+    else{
+      var now=Date.now();h+='<div class="bar">';
+      [['もう一度','r1'],['難しい','r2'],['良い','r3'],['簡単','r4']].forEach(function(x,i){
+        h+='<button class="'+x[1]+'" data-a="rate" data-r="'+(i+1)+'"><small>'+fmt(calc(curC,i+1,d,now).show)+'</small>'+x[0]+'</button>';
+      });
+      h+='</div>';
+    }
+    h+='<div class="hint">スペース: 答えを表示 / 良い　1〜4: 評価　Ctrl+Z: 元に戻す</div>';
+    h+='<div class="row" style="justify-content:center;margin-top:8px"><button class="sm" data-a="bury">今日は埋める</button><button class="sm" data-a="rsusp">保留</button><button class="sm" data-a="mark" data-id="'+curC.id+'">'+(curC.mk?'★マーク済':'☆マーク')+'</button></div>';
+  }
+  h+='<div class="row" style="justify-content:center"><button class="btn" data-a="add" data-id="'+d.id+'">カードを追加</button><button class="btn" data-a="browse" data-id="'+d.id+'">カード一覧</button><button class="btn" data-a="stats" data-id="'+d.id+'">統計</button><button class="btn" data-a="opts" data-id="'+d.id+'">オプション</button></div>';
+  return h;
+}
+function vAdd(){
+  var d=deck(cur);
+  return '<div class="panel"><h2>カードを追加：'+esc(d.name)+'</h2><label for="ty">種類</label><select id="ty"><option value="basic">基本</option><option value="rev">基本（逆方向カードも作る）</option><option value="cloze">穴埋め {{c1::語}}</option></select><label for="tg">タグ（スペース区切り）</label><input id="tg"><label for="f">表（問題）</label><textarea id="f"></textarea><label for="b">裏（答え）</label><textarea id="b"></textarea><div class="row"><button class="btn primary" data-a="addcard">追加</button><button class="btn" data-a="study" data-id="'+d.id+'">復習に戻る</button></div><div class="msg">'+esc(msg)+'</div></div>'
+   +'<div class="panel"><h2>まとめて追加</h2><label for="bulk">1行に1枚、「表,裏」またはタブ区切り</label><textarea id="bulk" placeholder="apple,りんご"></textarea><div class="row"><button class="btn" data-a="bulk">まとめて追加</button></div></div>';
+}
+function stLabel(c){
+  if(c.susp)return '保留';
+  if(c.bury===dayNum())return '埋没（今日）';
+  if(c.t===0)return '新規';
+  if(c.t===2)return '復習 間隔'+c.ivl+'日・'+(S.fsrs&&c.S?'安定度'+c.S.toFixed(1)+'日・難易度'+Math.round((c.D-1)/9*100)+'%・想起率'+Math.round(retr(Math.max(0,dayNum()-c.ld),c.S,W())*100)+'%':'ease '+Math.round(c.ease*100)+'%')+'・次回 '+new Date(dayStart(c.due)).toLocaleDateString('ja-JP');
+  return (c.t===1?'学習中':'再学習')+(c.intra?'・'+new Date(c.due).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}):'・'+(c.due-dayNum())+'日後');
+}
+function vBrowse(){
+  var d=deck(cur),h='<div class="panel"><h2>'+esc(d.name)+'（'+d.cards.length+'枚）</h2>';
+  if(!d.cards.length)h+='<div class="empty">カードがありません。</div>';
+  else{
+    h+='<ul class="list">';
+    d.cards.forEach(function(c){
+      h+='<li><div class="t"><b>'+esc(c.f)+'</b><span>'+esc(c.b)+'　['+esc(stLabel(c))+']</span></div>'
+       +'<button class="sm" data-a="susp" data-id="'+c.id+'">'+(c.susp?'再開':'保留')+'</button>'
+       +'<button class="sm" data-a="forget" data-id="'+c.id+'">リセット</button>'
+       +'<button class="sm" data-a="delcard" data-id="'+c.id+'" aria-label="カードを削除">削除</button></li>';
+    });
+    h+='</ul>';
+  }
+  return h+'<div class="row"><button class="btn" data-a="add" data-id="'+d.id+'">カードを追加</button><button class="btn" data-a="study" data-id="'+d.id+'">復習する</button><button class="btn" data-a="deldeck">デッキを削除</button></div></div>';
+}
+function vOpts(){OPTS=OPTS0.filter(vis);
+  var d=deck(cur),h='<div class="panel"><h2>オプション：'+esc(d.name)+'</h2><div class="grid">';
+  OPTS.forEach(function(p){
+    h+='<div><label for="o_'+p[0]+'">'+p[1]+'</label><input id="o_'+p[0]+'" '+(p[2]?'type="text"':'type="number" step="any"')+' value="'+esc(d.o[p[0]])+'"></div>';
+  });
+  return h+'</div><div class="row"><button class="btn primary" data-a="saveopts">保存</button><button class="btn" data-a="defopts">初期値に戻す</button><button class="btn" data-a="study" data-id="'+d.id+'">復習に戻る</button></div><div class="msg">'+esc(msg)+'</div><div class="hint" style="text-align:left">変更は今後の回答から適用されます（既存のカードの間隔は変わりません）。</div></div>';
+}
+function vStats(){
+  var d=deck(cur),day=dayNum(),k={n:0,l:0,y:0,m:0,s:0},fc=[0,0,0,0,0,0,0,0];
+  d.cards.forEach(function(c){
+    if(c.susp)k.s++;else if(c.t===0)k.n++;else if(c.t===2)(c.ivl>=21?k.m++:k.y++);else k.l++;
+    if(!c.susp&&c.t===2){var x=c.due-day;if(x<0)x=0;if(x<8)fc[x]++}
+  });
+  var tb={y:[0,0,0,0],m:[0,0,0,0],l:[0,0,0,0]},today=0;
+  d.log.forEach(function(e){
+    if(e[0]===day)today++;
+    var g=e[2]===2?(e[3]>=21?'m':'y'):'l';tb[g][e[1]-1]++;
+  });
+  function row(n,a){var t=a[0]+a[1]+a[2]+a[3];return '<tr><td>'+n+'</td><td>'+a[0]+'</td><td>'+a[1]+'</td><td>'+a[2]+'</td><td>'+a[3]+'</td><td>'+(t?Math.round((a[1]+a[2]+a[3])/t*100)+'%':'-')+'</td></tr>'}
+  var h='<div class="panel"><h2>統計：'+esc(d.name)+'</h2><p>今日の回答数: <b>'+today+'</b>　累計: <b>'+d.log.length+'</b></p>';
+  h+='<div class="scroll"><table><thead><tr><th>カード</th><th>新規</th><th>学習中</th><th>若い(&lt;21日)</th><th>成熟(21日以上)</th><th>保留</th></tr></thead><tbody><tr><td>枚数</td><td>'+k.n+'</td><td>'+k.l+'</td><td>'+k.y+'</td><td>'+k.m+'</td><td>'+k.s+'</td></tr></tbody></table></div></div>';
+  h+=statExtra(d,day);
+  h+='<div class="panel scroll"><h2>回答ボタン</h2><table><thead><tr><th></th><th>もう一度</th><th>難しい</th><th>良い</th><th>簡単</th><th>正答率</th></tr></thead><tbody>'+row('学習',tb.l)+row('若い',tb.y)+row('成熟',tb.m)+'</tbody></table></div>';
+  if(S.fsrs){
+    var rs=d.cards.filter(function(c){return !c.susp&&c.t===2&&c.S}),fw=W(),sr=0,ss=0,sd=0;
+    rs.forEach(function(c){sr+=retr(Math.max(0,day-c.ld),c.S,fw);ss+=c.S;sd+=(c.D-1)/9});
+    h+='<div class="panel"><h2>FSRS</h2><p>'+(rs.length?'平均想起率 <b>'+Math.round(sr/rs.length*100)+'%</b>　平均安定度 <b>'+(ss/rs.length).toFixed(1)+'日</b>　平均難易度 <b>'+Math.round(sd/rs.length*100)+'%</b>':'メモリ状態を持つ復習カードがまだありません。')+'</p></div>';
+  }
+  h+='<div class="panel scroll"><h2>今後7日間の復習予定</h2><table><thead><tr><th></th><th>今日</th><th>+1</th><th>+2</th><th>+3</th><th>+4</th><th>+5</th><th>+6</th></tr></thead><tbody><tr><td>枚数</td>'+fc.slice(0,7).map(function(x){return '<td>'+x+'</td>'}).join('')+'</tr></tbody></table></div>';
+  return h+'<div class="row"><button class="btn" data-a="study" data-id="'+d.id+'">復習に戻る</button></div>';
+}
+
+function statExtra(d,day){
+  var hist=[],i,rv=0,rg=0,hd='',hb='';
+  for(i=0;i<14;i++)hist.push(0);
+  d.log.forEach(function(e){var a=day-e[0];if(a>=0&&a<14)hist[13-a]++;if(a<30&&e[2]===2){rv++;if(e[1]>1)rg++}});
+  hist.forEach(function(x,j){hd+='<th>'+(j===13?'今日':j-13)+'</th>';hb+='<td>'+x+'</td>'});
+  return '<div class="panel scroll"><h2>過去14日の回答数</h2><table><thead><tr>'+hd+'</tr></thead><tbody><tr>'+hb+'</tr></tbody></table><p>過去30日の真の保持率（復習カードで「もう一度」以外）: <b>'+(rv?Math.round(rg/rv*100)+'%（'+rg+'/'+rv+'）':'-')+'</b></p></div>';
+}
+/* --- 検索・編集 --- */
+function match(c,t,day){
+  var n=t[0]==='-';if(n)t=t.slice(1);if(!t)return true;
+  var l=t.toLowerCase(),r,k=(c.tg||'').toLowerCase().split(/\s+/);
+  if(l==='is:new')r=c.t===0;else if(l==='is:learn')r=c.t===1||c.t===3;else if(l==='is:review')r=c.t===2;
+  else if(l==='is:suspended')r=!!c.susp;else if(l==='is:marked')r=!!c.mk;else if(l==='is:buried')r=c.bury===day;
+  else if(l==='is:due')r=!c.susp&&c.t>0&&(c.intra?c.due<=Date.now():c.due<=day);
+  else if(l.indexOf('tag:')===0)r=k.indexOf(l.slice(4))>=0;
+  else r=(c.f+' '+c.b+' '+(c.tg||'')).toLowerCase().indexOf(l)>=0;
+  return n?!r:r;
+}
+function plain(x){return esc(x.replace(/<[^>]*>/g,''))}
+function vBrowse2(){
+  var d=deck(cur),day=dayNum(),ts=q.split(/\s+/).filter(Boolean),
+  L=d.cards.filter(function(c){return ts.every(function(t){return match(c,t,day)})}),
+  h='<div class="panel"><h2>'+esc(d.name)+'（'+L.length+'/'+d.cards.length+'枚）</h2><div class="row" style="margin-top:0"><input id="q" value="'+esc(q)+'" placeholder="例: apple tag:動詞 is:due -is:suspended"><button class="btn" data-a="search">検索</button></div>';
+  if(!L.length)h+='<div class="empty">該当するカードがありません。</div>';
+  else{
+    h+='<ul class="list">';
+    L.slice(0,300).forEach(function(c){
+      h+='<li><div class="t"><b>'+plain(c.f)+'</b><span>'+plain(c.b)+'　['+esc(stLabel(c))+']'+(c.tg?'　#'+esc(c.tg).split(/\s+/).join(' #'):'')+'</span></div>'
+       +'<button class="sm" data-a="edit" data-id="'+c.id+'">編集</button><button class="sm" data-a="mark" data-id="'+c.id+'">'+(c.mk?'★':'☆')+'</button><button class="sm" data-a="due" data-id="'+c.id+'">期日</button>'
+       +'<button class="sm" data-a="susp" data-id="'+c.id+'">'+(c.susp?'再開':'保留')+'</button>'
+       +'<button class="sm" data-a="forget" data-id="'+c.id+'">リセット</button>'
+       +'<button class="sm" data-a="delcard" data-id="'+c.id+'">削除</button></li>';
+    });
+    h+='</ul>';
+  }
+  return h+'<div class="row"><button class="btn" data-a="add" data-id="'+d.id+'">カードを追加</button><button class="btn" data-a="study" data-id="'+d.id+'">復習する</button><button class="btn" data-a="deldeck">デッキを削除</button></div></div>';
+}
+function vEdit(){
+  var d=deck(cur),c=d.cards.filter(function(x){return x.id===ec})[0];
+  if(!c){view='browse';return vBrowse2()}
+  return '<div class="panel"><h2>カードを編集</h2><label for="f">表（HTML可）</label><textarea id="f">'+esc(c.f)+'</textarea><label for="b">裏（HTML可）</label><textarea id="b">'+esc(c.b)+'</textarea><label for="tg">タグ（スペース区切り）</label><input id="tg" value="'+esc(c.tg||'')+'"><div class="row"><button class="btn primary" data-a="saveedit">保存</button><button class="btn" data-a="browse" data-id="'+d.id+'">戻る</button></div></div>';
+}
+
+/* --- 操作 --- */
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-a]');if(!t)return;
+  var a=t.dataset.a,id=t.dataset.id;msg='';
+  var d=cur?deck(cur):null;
+  if(a==='home'){view='decks';render()}
+  else if(a==='theme'){var r=document.documentElement,dk=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dk?'light':'dark'}
+  else if(a==='study')startReview(id);
+  else if(a==='show'){shown=true;render()}
+  else if(a==='rate')answer(+t.dataset.r);
+  else if(a==='undo')undo();
+  else if(a==='add'||a==='browse'||a==='opts'||a==='stats'){cur=id;view=a;render()}
+  else if(a==='mkdeck'){var n=document.getElementById('dn').value.trim();if(n){S.decks.push(mkDeck(n));save()}render()}
+  else if(a==='addcard'){
+    var f=document.getElementById('f').value.trim(),b=document.getElementById('b').value.trim(),ty=document.getElementById('ty').value,tg=document.getElementById('tg').value.trim(),re=/\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}/g,ns=[],m,k0=d.cards.length;
+    if(ty==='cloze'){
+      while((m=re.exec(f)))if(ns.indexOf(m[1])<0)ns.push(m[1]);
+      if(!ns.length){msg='{{c1::語}} の形で穴埋めを入力してください。';render();return}
+      ns.forEach(function(n){d.cards.push(mkCard(f.replace(re,function(x,k,t,h){return k===n?'<b>['+(h||'...')+']</b>':t}),f.replace(re,function(x,k,t){return k===n?'<b>'+t+'</b>':t})+(b?'\n'+b:''),d.next++))});
+    }else{
+      if(!f||!b){msg='表と裏の両方を入力してください。';render();return}
+      d.cards.push(mkCard(f,b,d.next++));if(ty==='rev')d.cards.push(mkCard(b,f,d.next++));
+    }
+    var nid=uid();d.cards.slice(k0).forEach(function(c){c.tg=tg;c.nid=nid});
+    save();msg='追加しました。';render();document.getElementById('f').focus();
+  }
+  else if(a==='bulk'){
+    var k=0;document.getElementById('bulk').value.split('\n').forEach(function(L){
+      var i=L.indexOf('\t');if(i<0)i=L.indexOf(',');
+      if(i>0){var f2=L.slice(0,i).trim(),b2=L.slice(i+1).trim();if(f2&&b2){d.cards.push(mkCard(f2,b2,d.next++));k++}}
+    });
+    save();msg=k+'枚追加しました。';render();
+  }
+  else if(a==='delcard'){d.cards=d.cards.filter(function(c){return c.id!==id});save();render()}
+  else if(a==='susp'){var c1=d.cards.filter(function(c){return c.id===id})[0];c1.susp=!c1.susp;save();render()}
+  else if(a==='forget'){var c2=d.cards.filter(function(c){return c.id===id})[0];Object.assign(c2,{t:0,s:0,ivl:0,ease:2.5,due:0,intra:false,reps:0,lapses:0,susp:false,pos:d.next++,h:[]});save();render()}
+  else if(a==='deldeck'){
+    if(t.dataset.sure){S.decks=S.decks.filter(function(x){return x.id!==cur});save();view='decks';render()}
+    else{t.dataset.sure='1';t.textContent='もう一度押すと削除します'}
+  }
+  else if(a==='saveopts'){
+    var no=Object.assign({},d.o),bad='';
+    OPTS.forEach(function(p){
+      var v=document.getElementById('o_'+p[0]).value.trim();
+      if(p[2]){if(p[0]==='steps'&&!parseSteps(v).length)bad='学習ステップには「1m 10m」のように1つ以上入力してください。';else no[p[0]]=v}
+      else{var x=parseFloat(v);if(isNaN(x)||x<0)bad=p[1]+'は0以上の数値にしてください。';else no[p[0]]=x}
+    });
+    if(!bad&&(no.grad<1||no.easy<1||no.maxIvl<1||no.leech<1||no.minIvl<1))bad='間隔・しきい値は1以上にしてください。';
+    if(!bad&&(no.retention<70||no.retention>99))bad='希望保持率は70〜99%にしてください。';
+    if(bad){msg=bad}else{d.o=no;save();msg='保存しました。'}
+    render();
+    if(bad)document.querySelector('.msg').className='msg warn';
+  }
+  else if(a==='edit'){ec=id;view='edit';render()}
+  else if(a==='search'){q=document.getElementById('q').value;render()}
+  else if(a==='saveedit'){var c3=d.cards.filter(function(x){return x.id===ec})[0];c3.f=document.getElementById('f').value;c3.b=document.getElementById('b').value;c3.tg=document.getElementById('tg').value.trim();save();view='browse';render()}
+  else if(a==='login'){if(window.__login)window.__login()}
+  else if(a==='mark'){var c4=d.cards.filter(function(x){return x.id===id})[0];c4.mk=!c4.mk;save();render()}
+  else if(a==='bury'){curC.bury=dayNum();save();shown=false;nextCard();render()}
+  else if(a==='rsusp'){curC.susp=true;save();shown=false;nextCard();render()}
+  else if(a==='due'){
+    var c5=d.cards.filter(function(x){return x.id===id})[0];
+    if(c5.t!==2)alert('期日を設定できるのは復習カードだけです。');
+    else{var n5=prompt('今日から何日後にしますか？（0=今日）',Math.max(0,c5.due-dayNum()));if(n5!==null&&!isNaN(+n5)&&+n5>=0){c5.due=dayNum()+Math.round(+n5);save();render()}}
+  }
+  else if(a==='fsrs'){S.fsrs=!S.fsrs;save();render()}
+  else if(a==='savew'){
+    var ws=document.getElementById('fw').value.split(/[,\s]+/).filter(Boolean).map(Number);
+    if(ws.length!==21||ws.some(function(x){return !isFinite(x)})||ws[20]<0.1||ws[20]>0.8)msg='パラメータは21個の数値で、最後の値は0.1〜0.8にしてください。';
+    else{S.w=ws;save();msg='パラメータを保存しました。'}
+    render();
+  }
+  else if(a==='opt')runOpt();
+  else if(a==='defw'){S.w=null;save();msg='初期値に戻しました。';render()}
+  else if(a==='defopts'){d.o=Object.assign({},DEF);save();msg='初期値に戻しました。';render()}
+});
+document.addEventListener('keydown',function(e){
+  if(view!=='review'||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}
+  else if(e.code==='Space'||e.key==='Enter'){e.preventDefault();if(!shown&&curC){shown=true;render()}else answer(3)}
+  else if(shown&&'1234'.indexOf(e.key)>=0&&e.key)answer(+e.key);
+});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='q'){q=e.target.value;render();var i=document.getElementById('q');i.focus();i.setSelectionRange(1e4,1e4)}});
+setInterval(function(){if(view==='decks')render()},60000);
+window.__app={get:function(){return S},render:render,apply:function(s){
+  s.decks.forEach(function(d){d.o=Object.assign({},DEF,d.o);d.log=d.log||[];d.next=d.next||d.cards.length});
+  S=s;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  shown=false;undoS=[];if(view!=='decks'&&!deck(cur))view='decks';if(view==='review')nextCard();render();
+}};
+render();
+})();
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,doc,setDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+/* Firebaseコンソールの「プロジェクトの設定 > マイアプリ > ウェブ」の値に置き換える */
+const cfg={apiKey:'YOUR_API_KEY',authDomain:'YOUR_PROJECT.firebaseapp.com',projectId:'YOUR_PROJECT',appId:'YOUR_APP_ID'};
+const A=window.__app;
+if(cfg.apiKey.indexOf('YOUR')===0){window.__login=()=>alert('index.html 末尾の cfg にFirebaseの設定を入れてください。')}
+else{
+  const app=initializeApp(cfg),db=getFirestore(app),auth=getAuth(app);
+  let ref=null,unsub=null,t=null;
+  window.__push=()=>{if(!ref)return;clearTimeout(t);t=setTimeout(()=>{const s=A.get();setDoc(ref,{ts:s.ts||0,data:JSON.stringify(s)}).catch(e=>console.error(e))},700)};
+  const stop=()=>{if(unsub)unsub();unsub=null;ref=null;window.__user=null;A.render()};
+  const start=(r,label)=>{
+    stop();ref=r;window.__user=label;A.render();
+    unsub=onSnapshot(ref,snap=>{
+      if(snap.metadata.hasPendingWrites)return;
+      const l=A.get().ts||0;
+      if(!snap.exists()){window.__push();return}
+      const d=snap.data(),rt=d.ts||0;
+      if(rt>l)A.apply(JSON.parse(d.data));else if(rt<l)window.__push();
+    },e=>alert('同期エラー: '+e.message));
+  };
+  /* ユーザー名 → ダミーのメールアドレス（Firebase Authのメール/パスワード方式を流用） */
+  const mail=n=>(/^[a-z0-9._-]{1,40}$/.test(n)?n:'u'+[...new TextEncoder().encode(n)].map(b=>b.toString(16).padStart(2,'0')).join(''))+'@anki.local';
+  const ERR={'auth/invalid-credential':'ユーザー名かパスワードが違います。','auth/wrong-password':'ユーザー名かパスワードが違います。','auth/user-not-found':'ユーザー名かパスワードが違います。','auth/email-already-in-use':'そのユーザー名は既に使われています。','auth/weak-password':'パスワードは6文字以上にしてください。','auth/too-many-requests':'試行回数が多すぎます。しばらく待ってください。'};
+  const dlg=document.createElement('dialog');
+  dlg.style.cssText='background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px;max-width:320px;width:90%';
+  dlg.innerHTML='<h2>ログイン</h2><label for="lu">ユーザー名</label><input id="lu" autocomplete="username"><label for="lp">パスワード（6文字以上）</label><input id="lp" type="password" autocomplete="current-password"><div class="row"><button class="btn primary" id="li">ログイン</button><button class="btn" id="ls">新規登録</button><button class="btn" id="lc">閉じる</button></div><div class="msg warn" id="lm"></div>';
+  document.body.appendChild(dlg);
+  const $=i=>dlg.querySelector('#'+i);
+  const go=async up=>{
+    const n=$('lu').value.trim().toLowerCase(),p=$('lp').value;$('lm').textContent='';
+    if(!n||p.length<6){$('lm').textContent='ユーザー名と6文字以上のパスワードを入力してください。';return}
+    try{await (up?createUserWithEmailAndPassword:signInWithEmailAndPassword)(auth,mail(n),p);$('lp').value='';dlg.close()}
+    catch(e){$('lm').textContent=ERR[e.code]||e.message}
+  };
+  $('li').onclick=()=>go(false);$('ls').onclick=()=>go(true);$('lc').onclick=()=>dlg.close();
+  dlg.addEventListener('keydown',e=>{if(e.key==='Enter')go(false)});
+  window.__login=()=>auth.currentUser?signOut(auth):dlg.showModal();
+  onAuthStateChanged(auth,u=>{if(u)start(doc(db,'users',u.uid),u.email);else stop()});
+}
+</script>
+</body>
+</html>
