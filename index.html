@@ -54,6 +54,20 @@ label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
 .msg{color:var(--due);font-size:14px;min-height:22px;margin-top:8px}
 .warn{color:var(--lrn)}
 .hint{color:var(--sub);font-size:12px;text-align:center;margin-top:10px}
+.btn,.sm,.gear,.bar button{white-space:nowrap}
+header{flex-wrap:wrap}
+h1{font-size:18px}
+nav{flex-wrap:wrap}
+.row input{flex:1 1 140px;width:auto;min-width:0}
+.list li{flex-wrap:wrap;row-gap:8px}
+.list .t{flex:1 1 100%}
+.list .t span{white-space:normal}
+.sm{padding:7px 11px;font-size:13px}
+.gear{padding:6px 10px;font-size:18px}
+@media (max-width:520px){.btn{padding:9px 12px}.wrap{padding:14px 12px 40px}.card{font-size:21px;min-height:180px;padding:16px}.panel{padding:14px}}
+@media (hover:none){.kb{display:none}}
+.bar button{padding:14px 4px}.bar .show{padding:18px}
+td.name{white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -414,7 +428,7 @@ function vReview(){
       });
       h+='</div>';
     }
-    h+='<div class="hint">スペース: 答えを表示 / 良い　1〜4: 評価　Ctrl+Z: 元に戻す　*: マーク　@: 保留　-: 埋める</div>';
+    h+='<div class="hint kb">スペース: 答えを表示 / 良い　1〜4: 評価　Ctrl+Z: 元に戻す　*: マーク　@: 保留　-: 埋める</div>';
     h+='<div class="row" style="justify-content:center;margin-top:8px"><button class="sm" data-a="bury">今日は埋める</button><button class="sm" data-a="rsusp">保留</button><button class="sm" data-a="mark" data-id="'+curC.id+'">'+(curC.mk?'★マーク済':'☆マーク')+'</button></div>';
   }
   h+='<div class="row" style="justify-content:center"><button class="btn" data-a="add" data-id="'+d.id+'">カードを追加</button><button class="btn" data-a="browse" data-id="'+d.id+'">カード一覧</button><button class="btn" data-a="stats" data-id="'+d.id+'">統計</button><button class="btn" data-a="opts" data-id="'+d.id+'">オプション</button></div>';
@@ -511,7 +525,7 @@ function plain(x){return esc(x.replace(/<[^>]*>/g,''))}
 function vBrowse2(){
   var d=deck(cur),day=dayNum(),ts=q.split(/\s+/).filter(Boolean),
   L=(d.fil?d.ids.map(fc).filter(Boolean):allc(d)).filter(function(c){return ts.every(function(t){return match(c,t,day)})}),
-  h='<div class="panel"><h2>'+esc(d.name)+'（'+L.length+'/'+allc(d).length+'枚）</h2><div class="row" style="margin-top:0"><input id="q" value="'+esc(q)+'" placeholder="例: apple tag:動詞 is:due -is:suspended"><button class="btn" data-a="search">検索</button></div>';
+  h='<div class="panel"><h2>'+esc(d.name)+'（'+L.length+'/'+allc(d).length+'枚）</h2><div class="row" style="margin-top:0"><input id="q" value="'+esc(q)+'" placeholder="検索 例: apple tag:動詞 is:due"><button class="btn" data-a="search">検索</button></div>';
   if(!L.length)h+='<div class="empty">該当するカードがありません。</div>';
   else{
     h+='<ul class="list">';
